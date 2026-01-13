@@ -1,3 +1,5 @@
+import React from "react";
+
 interface TopicCardProps {
   title: string;
   description: string;
@@ -33,4 +35,7 @@ const TopicCard = ({ title, description, illustration, figureNumber, isReversed 
   );
 };
 
-export default TopicCard;
+// Memoize TopicCard to prevent re-renders if its props haven't changed.
+// This is beneficial when the parent component re-renders but the props
+// for this specific card instance remain the same.
+export default React.memo(TopicCard);
