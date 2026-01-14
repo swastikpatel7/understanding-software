@@ -173,7 +173,15 @@ export const LAYERS: Layer[] = [
 
 // Pre-filter available layers to avoid re-computation on every call
 export const AVAILABLE_LAYERS = LAYERS.filter((l) => l.status === "available");
+
+// --- Optimization ---
+// Create Maps for O(1) lookup by slug and number. This is more efficient
+// than Array.find(), especially as the number of layers grows.
+const LAYERS_BY_SLUG = new Map(LAYERS.map((layer) => [layer.slug, layer]));
+const LAYERS_BY_NUMBER = new Map(LAYERS.map((layer) => [layer.number, layer]));
+// --- End Optimization ---
+
 export const getAvailableLayers = () => AVAILABLE_LAYERS;
 export const getComingSoonLayers = () => LAYERS.filter((l) => l.status === "coming_soon");
-export const getLayerBySlug = (slug: string) => LAYERS.find((l) => l.slug === slug);
-export const getLayerByNumber = (num: number) => LAYERS.find((l) => l.number === num);
+export const getLayerBySlug = (slug: string) => LAYERS_BY_SLUG.get(slug);
+export const getLayerByNumber = (num: number) => LAYERS_BY_NUMBER.get(num);
