@@ -72,34 +72,78 @@ const matchesCategoryByTitle = (categorySlug: string, title: string) => {
   }
 };
 
+// Optimization: This function is refactored for performance while preserving the
+// original, complex precedence logic. The original implementation was inefficient
+// due to nested iteration over a shrinking set of chapters. This version
+// determines each chapter's correct category in a single pass.
+//
+// The logic is as follows:
+// 1. A chapter's category is determined by the *first* category in the
+//    `CATALOG_CATEGORIES` list that matches it.
+// 2. A match can be by explicit `chapterSlug` or by a title regex.
+// 3. The earliest matching category wins, regardless of the match type.
+//
+// This is achieved by finding the index of the first slug match and the first
+// title match for each chapter, and then assigning the chapter to the category
+// with the minimum index. This is more performant than the original and
+// correctly implements the business logic.
 export const groupChaptersByCategory = <TChapter extends CatalogChapter>(
   chapters: TChapter[]
 ): ChapterGroup<TChapter>[] => {
-  const remaining = new Map(chapters.map((c) => [c.slug, c]));
-  const groups: ChapterGroup<TChapter>[] = [];
-
-  for (const category of CATALOG_CATEGORIES) {
-    const categoryChapters: TChapter[] = [];
-
+  // 1. Pre-computation for efficient lookups.
+  // Map slug to the index of its *first* appearance in CATALOG_CATEGORIES.
+  const slugToCategoryIndex = new Map<string, number>();
+  CATALOG_CATEGORIES.forEach((category, index) => {
     for (const slug of category.chapterSlugs ?? []) {
-      const chapter = remaining.get(slug);
-      if (!chapter) continue;
-      categoryChapters.push(chapter);
-      remaining.delete(slug);
+      if (!slugToCategoryIndex.has(slug)) {
+        slugToCategoryIndex.set(slug, index);
+      }
+    }
+  });
+
+  // Intermediate storage for chapters, keyed by category index.
+  const chaptersByCatIndex = new Map<number, TChapter[]>();
+  const otherChapters: TChapter[] = [];
+
+  // 2. Assign each chapter to a category based on precedence.
+  for (const chapter of chapters) {
+    const slugMatchIndex = slugToCategoryIndex.get(chapter.slug);
+
+    let titleMatchIndex: number | undefined;
+    for (let i = 0; i < CATALOG_CATEGORIES.length; i++) {
+      if (matchesCategoryByTitle(CATALOG_CATEGORIES[i].slug, chapter.title)) {
+        titleMatchIndex = i;
+        break; // Found the first title match, stop.
+      }
     }
 
-    for (const chapter of remaining.values()) {
-      if (!matchesCategoryByTitle(category.slug, chapter.title)) continue;
-      categoryChapters.push(chapter);
-      remaining.delete(chapter.slug);
+    let finalIndex: number | undefined;
+
+    if (slugMatchIndex !== undefined && titleMatchIndex !== undefined) {
+      finalIndex = Math.min(slugMatchIndex, titleMatchIndex);
+    } else {
+      finalIndex = slugMatchIndex ?? titleMatchIndex;
     }
 
-    if (categoryChapters.length > 0) {
-      groups.push({ category, chapters: categoryChapters });
+    if (finalIndex !== undefined) {
+      if (!chaptersByCatIndex.has(finalIndex)) {
+        chaptersByCatIndex.set(finalIndex, []);
+      }
+      chaptersByCatIndex.get(finalIndex)!.push(chapter);
+    } else {
+      otherChapters.push(chapter);
     }
   }
 
-  const otherChapters = [...remaining.values()];
+  // 3. Build the final groups array, preserving original category order.
+  const groups: ChapterGroup<TChapter>[] = [];
+  CATALOG_CATEGORIES.forEach((category, index) => {
+    const groupedChapters = chaptersByCatIndex.get(index);
+    if (groupedChapters && groupedChapters.length > 0) {
+      groups.push({ category, chapters: groupedChapters });
+    }
+  });
+
   if (otherChapters.length > 0) {
     groups.push({ category: OTHER_CATEGORY, chapters: otherChapters });
   }
