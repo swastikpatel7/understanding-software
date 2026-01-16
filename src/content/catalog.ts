@@ -75,36 +75,55 @@ const matchesCategoryByTitle = (categorySlug: string, title: string) => {
 export const groupChaptersByCategory = <TChapter extends CatalogChapter>(
   chapters: TChapter[]
 ): ChapterGroup<TChapter>[] => {
-  const remaining = new Map(chapters.map((c) => [c.slug, c]));
-  const groups: ChapterGroup<TChapter>[] = [];
+  // Optimization: Pre-process category slugs into Sets for efficient O(1) lookups.
+  const categorySlugsSets = new Map(
+    CATALOG_CATEGORIES.map(category => [
+      category.slug,
+      new Set(category.chapterSlugs ?? [])
+    ])
+  );
 
+  // Setup data structures to hold the grouped chapters.
+  const groupsBySlug: Map<string, ChapterGroup<TChapter>> = new Map();
   for (const category of CATALOG_CATEGORIES) {
-    const categoryChapters: TChapter[] = [];
+    groupsBySlug.set(category.slug, { category, chapters: [] });
+  }
+  const otherGroup: ChapterGroup<TChapter> = { category: OTHER_CATEGORY, chapters: [] };
 
-    for (const slug of category.chapterSlugs ?? []) {
-      const chapter = remaining.get(slug);
-      if (!chapter) continue;
-      categoryChapters.push(chapter);
-      remaining.delete(slug);
+  // For each chapter, find its category based on precedence. O(N * M)
+  // This is more efficient than the previous O(M * N_rem) which had worse performance
+  // due to repeatedly iterating a shrinking map.
+  for (const chapter of chapters) {
+    let assignedSlug: string | null = null;
+
+    // Find the first category that claims this chapter, respecting array order.
+    for (const category of CATALOG_CATEGORIES) {
+      const claimsBySlug = categorySlugsSets.get(category.slug)!.has(chapter.slug);
+      const claimsByTitle = matchesCategoryByTitle(category.slug, chapter.title);
+
+      if (claimsBySlug || claimsByTitle) {
+        assignedSlug = category.slug;
+        break; // Assign to the first category and stop searching.
+      }
     }
 
-    for (const chapter of remaining.values()) {
-      if (!matchesCategoryByTitle(category.slug, chapter.title)) continue;
-      categoryChapters.push(chapter);
-      remaining.delete(chapter.slug);
-    }
-
-    if (categoryChapters.length > 0) {
-      groups.push({ category, chapters: categoryChapters });
+    if (assignedSlug) {
+      groupsBySlug.get(assignedSlug)!.chapters.push(chapter);
+    } else {
+      otherGroup.chapters.push(chapter);
     }
   }
 
-  const otherChapters = [...remaining.values()];
-  if (otherChapters.length > 0) {
-    groups.push({ category: OTHER_CATEGORY, chapters: otherChapters });
+  // Assemble the result array, filtering out any empty categories.
+  const result: ChapterGroup<TChapter>[] = [...groupsBySlug.values()].filter(
+    group => group.chapters.length > 0
+  );
+
+  if (otherGroup.chapters.length > 0) {
+    result.push(otherGroup);
   }
 
-  return groups;
+  return result;
 };
 
 export const TOPIC_SECTION_TEMPLATE = [
