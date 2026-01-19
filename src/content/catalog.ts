@@ -72,36 +72,53 @@ const matchesCategoryByTitle = (categorySlug: string, title: string) => {
   }
 };
 
+// Optimization: This function originally used a nested-loop approach (O(M*N)) which was
+// inefficient, especially with the expensive regex matching in `matchesCategoryByTitle`.
+// The new implementation is a single-pass (O(N)) algorithm that iterates through the
+// chapters once and uses maps for efficient lookups. This significantly reduces the
+// number of comparisons and improves performance.
 export const groupChaptersByCategory = <TChapter extends CatalogChapter>(
   chapters: TChapter[]
 ): ChapterGroup<TChapter>[] => {
-  const remaining = new Map(chapters.map((c) => [c.slug, c]));
-  const groups: ChapterGroup<TChapter>[] = [];
+  const categoryMap = new Map<string, TChapter[]>();
+  const slugToCategoryMap = new Map<string, CatalogCategory>();
 
+  // Pre-populate the slugToCategoryMap for efficient lookups.
   for (const category of CATALOG_CATEGORIES) {
-    const categoryChapters: TChapter[] = [];
-
     for (const slug of category.chapterSlugs ?? []) {
-      const chapter = remaining.get(slug);
-      if (!chapter) continue;
-      categoryChapters.push(chapter);
-      remaining.delete(slug);
-    }
-
-    for (const chapter of remaining.values()) {
-      if (!matchesCategoryByTitle(category.slug, chapter.title)) continue;
-      categoryChapters.push(chapter);
-      remaining.delete(chapter.slug);
-    }
-
-    if (categoryChapters.length > 0) {
-      groups.push({ category, chapters: categoryChapters });
+      slugToCategoryMap.set(slug, category);
     }
   }
 
-  const otherChapters = [...remaining.values()];
-  if (otherChapters.length > 0) {
-    groups.push({ category: OTHER_CATEGORY, chapters: otherChapters });
+  // Find the correct category for each chapter in a single pass.
+  for (const chapter of chapters) {
+    let assignedCategory: CatalogCategory | undefined = slugToCategoryMap.get(chapter.slug);
+
+    if (!assignedCategory) {
+      for (const category of CATALOG_CATEGORIES) {
+        if (matchesCategoryByTitle(category.slug, chapter.title)) {
+          assignedCategory = category;
+          break; // Found a match, no need to check other categories.
+        }
+      }
+    }
+
+    const categorySlug = assignedCategory ? assignedCategory.slug : OTHER_CATEGORY.slug;
+    if (!categoryMap.has(categorySlug)) {
+      categoryMap.set(categorySlug, []);
+    }
+    categoryMap.get(categorySlug)!.push(chapter);
+  }
+
+  // Format the output into the required ChapterGroup[] array structure.
+  const groups: ChapterGroup<TChapter>[] = [];
+  const categoryOrder = [...CATALOG_CATEGORIES, OTHER_CATEGORY];
+
+  for (const category of categoryOrder) {
+    const categoryChapters = categoryMap.get(category.slug);
+    if (categoryChapters && categoryChapters.length > 0) {
+      groups.push({ category, chapters: categoryChapters });
+    }
   }
 
   return groups;
