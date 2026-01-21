@@ -67,8 +67,24 @@ const ChaptersOverview = () => {
     });
   };
 
+  // PERFORMANCE: Memoize topics by chapter ID for efficient lookup.
+  // This avoids re-filtering all topics on every render, which is O(M*N).
+  // With this change, lookups are O(1).
+  const topicsByChapter = useMemo(() => {
+    const map = new Map<string, Topic[]>();
+    if (!topics) return map;
+
+    for (const topic of topics) {
+      if (!map.has(topic.chapter_id)) {
+        map.set(topic.chapter_id, []);
+      }
+      map.get(topic.chapter_id)!.push(topic);
+    }
+    return map;
+  }, [topics]);
+
   const getTopicsForChapter = (chapterId: string) => {
-    return topics?.filter(t => t.chapter_id === chapterId) || [];
+    return topicsByChapter.get(chapterId) || [];
   };
 
   const isLoading = chaptersLoading || topicsLoading;
