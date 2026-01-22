@@ -67,8 +67,22 @@ const ChaptersOverview = () => {
     });
   };
 
+  const topicsByChapter = useMemo(() => {
+    if (!topics) return new Map<string, Topic[]>();
+    // Group topics by chapter ID for efficient lookup.
+    // This avoids filtering the entire topics array for each chapter on every render.
+    // Complexity: O(T) once, where T is the number of topics.
+    return topics.reduce((acc, topic) => {
+      const chapterTopics = acc.get(topic.chapter_id) || [];
+      chapterTopics.push(topic);
+      acc.set(topic.chapter_id, chapterTopics);
+      return acc;
+    }, new Map<string, Topic[]>());
+  }, [topics]);
+
   const getTopicsForChapter = (chapterId: string) => {
-    return topics?.filter(t => t.chapter_id === chapterId) || [];
+    // Lookup complexity: O(1) on average.
+    return topicsByChapter.get(chapterId) || [];
   };
 
   const isLoading = chaptersLoading || topicsLoading;

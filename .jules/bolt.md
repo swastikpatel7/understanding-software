@@ -1,0 +1,3 @@
+## 2024-08-05 - Memoized Map for Efficient Lookups
+**Learning:** Identified a performance anti-pattern where a large array was repeatedly filtered inside a render loop (`_ChaptersOverview.tsx`). The `getTopicsForChapter` function filtered all topics for every chapter on each render, leading to O(C*T) complexity, where C is chapters and T is topics.
+**Action:** Pre-process the data into a `Map` using the `useMemo` hook. This allows for an efficient O(1) lookup, avoiding the expensive O(T) filtering operation during the render of each chapter. This is a valuable pattern for optimizing list rendering with relational data.
