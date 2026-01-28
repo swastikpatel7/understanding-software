@@ -67,8 +67,20 @@ const ChaptersOverview = () => {
     });
   };
 
+  const topicsByChapter = useMemo(() => {
+    const map = new Map<string, Topic[]>();
+    if (!topics) return map;
+    for (const topic of topics) {
+      if (!map.has(topic.chapter_id)) {
+        map.set(topic.chapter_id, []);
+      }
+      map.get(topic.chapter_id)!.push(topic);
+    }
+    return map;
+  }, [topics]);
+
   const getTopicsForChapter = (chapterId: string) => {
-    return topics?.filter(t => t.chapter_id === chapterId) || [];
+    return topicsByChapter.get(chapterId) || [];
   };
 
   const isLoading = chaptersLoading || topicsLoading;
