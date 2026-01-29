@@ -67,11 +67,22 @@ const ChaptersOverview = () => {
     });
   };
 
-  const getTopicsForChapter = (chapterId: string) => {
-    return topics?.filter(t => t.chapter_id === chapterId) || [];
-  };
-
   const isLoading = chaptersLoading || topicsLoading;
+
+  const topicsByChapter = useMemo(() => {
+    if (!topics) return new Map<string, Topic[]>();
+    return topics.reduce((acc, topic) => {
+      if (!acc.has(topic.chapter_id)) {
+        acc.set(topic.chapter_id, []);
+      }
+      acc.get(topic.chapter_id)!.push(topic);
+      return acc;
+    }, new Map<string, Topic[]>());
+  }, [topics]);
+
+  const getTopicsForChapter = (chapterId: string) => {
+    return topicsByChapter.get(chapterId) || [];
+  };
   const chapterGroups = useMemo(() => groupChaptersByCategory(chapters ?? []), [chapters]);
 
   useEffect(() => {
