@@ -67,9 +67,17 @@ const ChaptersOverview = () => {
     });
   };
 
-  const getTopicsForChapter = (chapterId: string) => {
-    return topics?.filter(t => t.chapter_id === chapterId) || [];
-  };
+  const topicsByChapterId = useMemo(() => {
+    const map = new Map<string, Topic[]>();
+    if (!topics) return map;
+    for (const topic of topics) {
+      if (!map.has(topic.chapter_id)) {
+        map.set(topic.chapter_id, []);
+      }
+      map.get(topic.chapter_id)!.push(topic);
+    }
+    return map;
+  }, [topics]);
 
   const isLoading = chaptersLoading || topicsLoading;
   const chapterGroups = useMemo(() => groupChaptersByCategory(chapters ?? []), [chapters]);
@@ -128,7 +136,7 @@ const ChaptersOverview = () => {
 
                   <div className="space-y-6">
                     {group.chapters.map((chapter) => {
-                      const chapterTopics = getTopicsForChapter(chapter.id);
+                      const chapterTopics = topicsByChapterId.get(chapter.id) || [];
                       const isExpanded = expandedChapters.has(chapter.slug);
                       const hasTopics = chapterTopics.length > 0;
                       const firstTopic = chapterTopics[0];
