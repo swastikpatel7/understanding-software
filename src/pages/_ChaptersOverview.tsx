@@ -67,11 +67,26 @@ const ChaptersOverview = () => {
     });
   };
 
+  const isLoading = chaptersLoading || topicsLoading;
+
+  // Optimization: Group topics by chapter_id using useMemo to avoid O(M*N) complexity
+  // during rendering. This pre-processes the topics once and allows for O(1) lookups.
+  const topicsByChapterId = useMemo(() => {
+    if (!topics) return {};
+    const map: Record<string, Topic[]> = {};
+    for (const topic of topics) {
+      if (!map[topic.chapter_id]) {
+        map[topic.chapter_id] = [];
+      }
+      map[topic.chapter_id].push(topic);
+    }
+    return map;
+  }, [topics]);
+
   const getTopicsForChapter = (chapterId: string) => {
-    return topics?.filter(t => t.chapter_id === chapterId) || [];
+    return topicsByChapterId[chapterId] || [];
   };
 
-  const isLoading = chaptersLoading || topicsLoading;
   const chapterGroups = useMemo(() => groupChaptersByCategory(chapters ?? []), [chapters]);
 
   useEffect(() => {
